@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CDIX CODE — AI Web Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">&lt;<span>/</span>&gt;</span>
+      <span class="brand-name">CDIX&nbsp;<span class="accent">CODE</span></span>
+    </div>
+    <div class="topbar-meta">
+      <span class="pill" id="connPill" title="Connection state">
+        <span class="dot"></span><span id="connText">connecting…</span>
+      </span>
+      <span class="pill model-pill" id="modelPill">model</span>
+      <button id="settingsBtn" class="icon-btn" title="Settings">&#9881;</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- CHAT -->
+    <section class="pane chat-pane">
+      <div class="pane-head">
+        <span class="pane-title">Conversation</span>
+        <div class="pane-actions">
+          <button id="demoBtn" class="btn ghost sm">Demo</button>
+          <button id="clearBtn" class="btn ghost sm">Clear</button>
+        </div>
+      </div>
+      <div class="chat-log" id="chatLog"></div>
+      <div class="chat-input">
+        <textarea id="promptInput" rows="2" placeholder="Describe the page you want CDIX CODE to build… (e.g. a dark-green pricing hero for a startup)"></textarea>
+        <button id="sendBtn" class="btn primary send">Build&nbsp;&#9654;</button>
+      </div>
+      <div class="hint" id="hint">Tip: press <kbd>Enter</kbd> to build, <kbd>Shift+Enter</kbd> for a new line.</div>
+    </section>
+
+    <!-- CODE -->
+    <section class="pane code-pane">
+      <div class="pane-head">
+        <span class="pane-title">Code</span>
+        <div class="tabs" id="codeTabs" role="tablist">
+          <button class="tab active" data-lang="html">HTML</button>
+          <button class="tab" data-lang="css">CSS</button>
+          <button class="tab" data-lang="js">JS</button>
+        </div>
+        <div class="pane-actions">
+          <button id="copyBtn" class="btn ghost sm">Copy</button>
+          <button id="runBtn" class="btn primary sm">Run&#9654;</button>
+        </div>
+      </div>
+      <div class="editor-wrap">
+        <textarea id="editor-html" class="editor active" spellcheck="false" wrap="off"></textarea>
+        <textarea id="editor-css" class="editor" spellcheck="false" wrap="off"></textarea>
+        <textarea id="editor-js" class="editor" spellcheck="false" wrap="off"></textarea>
+      </div>
+    </section>
+
+    <!-- PREVIEW -->
+    <section class="pane preview-pane">
+      <div class="pane-head">
+        <span class="pane-title">Preview</span>
+        <div class="devices" id="devices">
+          <button class="dev active" data-w="desktop" title="Desktop">&#128421;</button>
+          <button class="dev" data-w="tablet" title="Tablet">&#128241;</button>
+          <button class="dev" data-w="mobile" title="Mobile">&#128241;&#8205;&#65039;</button>
+        </div>
+        <div class="pane-actions">
+          <button id="refreshBtn" class="btn ghost sm">Refresh</button>
+          <button id="openTabBtn" class="btn ghost sm">Open</button>
+        </div>
+      </div>
+      <div class="preview-frame-wrap" id="previewWrap">
+        <iframe id="previewFrame" title="CDIX CODE preview" sandbox="allow-scripts allow-modals allow-forms allow-popups allow-pointer-lock allow-same-origin"></iframe>
+        <div id="previewEmpty" class="preview-empty">
+          <div class="empty-glow">&lt;/&gt;</div>
+          <p>Your preview appears here.</p>
+          <p class="muted">Describe a page on the left, or hit <strong>Demo</strong>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span id="statusText">Ready.</span>
+    <span class="status-right" id="statusRight"></span>
+  </footer>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Settings">
+      <div class="modal-head">
+        <h2>Settings</h2>
+        <button class="icon-btn" id="closeSettingsBtn">&#10005;</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>API key (used by the browser fallback)</span>
+          <input type="password" id="setKey" placeholder="nvapi-…" autocomplete="off" />
+          <small class="proto">Stored only in this browser (localStorage). On a deployed server the proxy keeps the key secret.</small>
+        </label>
+        <label class="field">
+          <span>Model</span>
+          <input type="text" id="setModel" placeholder="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning" />
+        </label>
+        <label class="field">
+          <span>API base</span>
+          <input type="text" id="setBase" placeholder="https://integrate.api.nvidia.com/v1" />
+        </label>
+        <label class="field">
+          <span>Use server proxy first <input type="checkbox" id="setUseProxy" checked /></span>
+          <small class="proto">When on, calls go to <code>/api/chat</code>; the browser calls NVIDIA directly only if the proxy is unreachable.</small>
+        </label>
+        <div class="test-row">
+          <button class="btn ghost" id="testApiBtn">Test API connection</button>
+          <span class="test-result" id="testApiResult"></span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" id="cancelSettingsBtn">Cancel</button>
+        <button class="btn primary" id="saveSettingsBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
