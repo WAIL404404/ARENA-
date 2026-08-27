@@ -217,11 +217,12 @@
     }
   }
 
-  async function streamProxy(messages, cfg, cb) {
+  async function streamProxy(messages, cfg, cb, signal) {
     const resp = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages, model: cfg.model, stream: true }),
+      signal,
     });
     if (!resp.ok) {
       let m = resp.statusText;
@@ -238,8 +239,8 @@
     });
   }
 
-  async function streamDirect(messages, cfg, cb) {
-    if (!cfg.apiKey) throw new Error('No NVIDIA API key available in the browser.');
+  async function streamDirect(messages, cfg, cb, signal) {
+    if (!cfg.apiKey) throw new Error('No NVIDIA API key is available in the browser.');
     const resp = await fetch(cfg.apiBase + '/chat/completions', {
       method: 'POST',
       headers: {
@@ -256,6 +257,7 @@
         reasoning_budget: 16384,
         stream: true,
       }),
+      signal,
     });
     if (!resp.ok) {
       let m = 'HTTP ' + resp.status;
@@ -271,31 +273,59 @@
     });
   }
 
+  /* Translate a raw error into something actionable for the user. */
+  function friendlyError(err) {
+    const raw = (err && err.message) || String(err);
+    const msg = raw.toLowerCase();
+    if (err && (err.name === 'AbortError' || /timeout|timed?\s*out|aborted/i.test(msg))) {
+      return 'The request timed out after 2 minutes. Try a simpler prompt, or run CDIX CODE locally (npm start).';
+    }
+    if (/failed to fetch|networkerror|load failed|fetch.*failed|typeerror|could not reach|socket/i.test(msg)) {
+      return 'NVIDIA could not be reached. In this live preview the server is firewalled from NVIDIA, and the browser fallback only works if NVIDIA allows browser calls. Run `npm start` on your own machine — the server proxy works reliably there.';
+    }
+    if (/cors/i.test(msg)) {
+      return 'NVIDIA blocked the browser call (CORS). Run `npm start` locally so the server proxy handles the request instead.';
+    }
+    if (/401|403|unauthorized|authorization failed|invalid.?api.?key|not enough privileges/i.test(msg)) {
+      return 'NVIDIA rejected the API key. Open Settings (⚙) and check the API key / that your NIM model has public API access.';
+    }
+    if (/404|not found|model/i.test(msg)) {
+      return 'The model ID was not found. Try `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` in Settings (⚙).';
+    }
+    return raw;
+  }
+
   /* ---------------- build orchestration ---------------- */
   async function runBuild(messages, cfg, cb) {
     let sawContent = false;
     const wrapContent = (t) => { if (t) sawContent = true; cb.onContent(t); };
 
-    if (cfg.useProxy) {
-      try {
-        await streamProxy(messages, cfg, {
-          onReasoning: cb.onReasoning,
-          onContent: wrapContent,
-          onDone: cb.onDone,
-        });
-        return 'proxy';
-      } catch (e) {
-        if (sawContent) throw e;           // partial proxy output -> surface the error
-        console.warn('[CDIX] proxy failed, using direct browser call:', e.message);
-        setStatus('Proxy unreachable — calling NVIDIA from the browser.');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error('The request timed out after 2 minutes.')), 120000);
+    try {
+      if (cfg.useProxy) {
+        try {
+          await streamProxy(messages, cfg, {
+            onReasoning: cb.onReasoning,
+            onContent: wrapContent,
+            onDone: cb.onDone,
+          }, controller.signal);
+          return 'proxy';
+        } catch (e) {
+          if (sawContent) throw e;           // partial proxy output -> surface the error
+          console.warn('[CDIX] proxy failed, using direct browser call:', e.message);
+          setStatus('Proxy unreachable — calling NVIDIA from the browser. Be sure this browser can reach NVIDIA (CORS).');
+        }
       }
+      await streamDirect(messages, cfg, {
+        onReasoning: cb.onReasoning,
+        onContent: wrapContent,
+        onDone: cb.onDone,
+      }, controller.signal);
+      return 'direct';
+    } finally {
+      clearTimeout(timer);
     }
-    await streamDirect(messages, cfg, {
-      onReasoning: cb.onReasoning,
-      onContent: wrapContent,
-      onDone: cb.onDone,
-    });
-    return 'direct';
   }
 
   function buildMessages(prompt) {
@@ -313,6 +343,7 @@
     if (state.busy) return;
     const prompt = (promptText !== undefined ? promptText : promptInput.value).trim();
     if (!prompt) return;
+
     state.busy = true;
     sendBtn.disabled = true;
     sendBtn.classList.add('disabled');
@@ -324,9 +355,8 @@
 
     const cfg = effectiveConfig();
     if (!cfg.apiKey) {
-      ui.fail('No API key configured. Open Settings to add your NVIDIA Build API key.');
-      state.busy = false;
-      resetInputUI();
+      ui.fail('No API key configured. Open Settings (⚙) to add your NVIDIA Build API key.');
+      finishBuild();
       return;
     }
 
@@ -350,28 +380,46 @@
       setStatus('Generating code…', '<span class="spinner">&#8635;</span>');
     };
 
-    const mode = await runBuild(buildMessages(prompt), cfg, {
-      onReasoning: setThinking,
-      onContent: setContent,
-      onDone: () => {},
-    });
+    let mode = null;
+    try {
+      mode = await runBuild(buildMessages(prompt), cfg, {
+        onReasoning: setThinking,
+        onContent: setContent,
+        onDone: () => {},
+      });
 
-    const finalCode = extractCode(content);
-    if (finalCode) {
-      setEditors(finalCode);
-      renderPreview();
-      const files = codeFileList(finalCode);
-      setStatus(`Done in ${mode === 'direct' ? 'browser' : 'server'} mode.`, '');
-      ui.finish('via ' + (mode === 'direct' ? 'browser' : 'server proxy'));
-      state.session.push({ role: 'assistant', content: content });
+      const finalCode = extractCode(content);
+      if (finalCode) {
+        setEditors(finalCode);
+        renderPreview();
+        setStatus(`Done (${mode === 'direct' ? 'browser' : 'server'} mode).`, '');
+        ui.finish('via ' + (mode === 'direct' ? 'browser' : 'server proxy'));
+        state.session.push({ role: 'assistant', content: content });
+        state.session.push({ role: 'user', content: prompt });
+        showFiles(codeFileList(finalCode));
+      } else {
+        if (!content.trim() && reasoning.trim()) {
+          // Model only produced reasoning text. Echo it so the user sees something.
+          content = '(model reasoning only — no code blocks returned)\n\n' + reasoning;
+          ui.setContent(content);
+        }
+        ui.finish();
+        setStatus('The model replied but no HTML/CSS/JS blocks were recognized.', '');
+        state.session.push({ role: 'user', content: prompt });
+        showFiles([]);
+      }
+    } catch (err) {
+      console.error('[CDIX] build error:', err);
+      ui.fail(friendlyError(err));
+      setStatus('Build failed.', '');
+      showFiles([]);
       state.session.push({ role: 'user', content: prompt });
-      showFiles(files);
-    } else {
-      ui.finish();
-      setStatus('No code blocks detected.', '');
-      state.session.push({ role: 'user', content: prompt });
+    } finally {
+      finishBuild();
     }
+  }
 
+  function finishBuild() {
     state.busy = false;
     resetInputUI();
   }
@@ -572,8 +620,7 @@
   }
 
   /* ---------------- demo ---------------- */
-  const DEMO = `HTML
-<!DOCTYPE html>
+  const DEMO = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
