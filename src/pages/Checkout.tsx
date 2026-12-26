@@ -226,7 +226,7 @@ export function Checkout() {
                   return (
                     <label
                       key={method.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors focus-within:ring-2 focus-within:ring-violet focus-within:ring-offset-2 focus-within:ring-offset-paper ${
                         active ? 'border-ink bg-lime/25' : 'border-ink/20 bg-white/40 hover:border-ink/50'
                       }`}
                     >
