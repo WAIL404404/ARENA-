@@ -1,0 +1,151 @@
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    @apply bg-lime text-ink;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+    font-variation-settings: 'wdth' 100, 'opsz' 32;
+    letter-spacing: -0.03em;
+  }
+
+  :focus-visible {
+    outline: 2px solid theme('colors.violet');
+    outline-offset: 3px;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #eae4d5;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #c3bba6;
+    border-radius: 999px;
+    border: 2px solid #eae4d5;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #a79e87;
+  }
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-10;
+  }
+
+  .label {
+    @apply font-mono text-[10.5px] uppercase tracking-[0.18em] leading-none;
+  }
+
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-full border-2 border-ink px-6 py-3 text-sm font-semibold transition-all duration-150 active:translate-x-[2px] active:translate-y-[2px] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-lime {
+    @apply btn bg-lime shadow-hard hover:shadow-hard-sm active:shadow-none;
+  }
+  .btn-ink {
+    @apply btn bg-ink text-paper shadow-hard-lime hover:bg-[#221f14] hover:shadow-hard-sm active:shadow-none;
+  }
+  .btn-paper {
+    @apply btn bg-paper shadow-hard hover:shadow-hard-sm active:shadow-none;
+  }
+  .btn-ghost {
+    @apply btn border-ink/25 bg-transparent hover:border-ink hover:bg-ink/5;
+  }
+  .btn-sm {
+    @apply px-4 py-2 text-[13px];
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-paper px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] transition-colors;
+  }
+  .chip-active {
+    @apply border-ink bg-ink text-paper;
+  }
+
+  .card {
+    @apply rounded-[18px] border-2 border-ink bg-paper;
+  }
+
+  .field {
+    @apply w-full rounded-xl border border-ink/25 bg-white/70 px-4 py-3 text-sm outline-none transition placeholder:text-ink/35 focus:border-ink focus:bg-white;
+  }
+
+  .panel {
+    @apply rounded-[18px] border border-ink/15 bg-white/60;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .grain::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  .stroke-ink {
+    -webkit-text-stroke: 1.5px #131109;
+    color: transparent;
+  }
+
+  .clip-notch {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+  }
+}
