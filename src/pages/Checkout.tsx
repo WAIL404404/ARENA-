@@ -28,6 +28,15 @@ export function Checkout() {
   )
   const total = Math.max(0, subtotal - discount)
 
+  const eta = useMemo(() => {
+    const rank = { instant: 0, express: 1, activation: 2 } as const
+    const worst = lines.reduce((acc, line) => {
+      const product = productBySlug[line.slug]
+      return product ? Math.max(acc, rank[product.delivery]) : acc
+    }, 0)
+    return worst === 0 ? '0 – 2 min' : worst === 1 ? '5 – 30 min' : '1 – 72 h'
+  }, [lines])
+
   const update = (key: keyof Form, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }))
     setErrors((prev) => ({ ...prev, [key]: undefined }))
@@ -390,6 +399,15 @@ export function Checkout() {
                   <dt className="text-ink/55">Livraison numérique</dt>
                   <dd className="font-mono text-[11px] uppercase tracking-[0.08em]">Offerte</dd>
                 </div>
+                <div className="flex justify-between">
+                  <dt className="text-ink/55">Délai estimé</dt>
+                  <dd className="font-semibold">{eta}</dd>
+                </div>
+                {discount > 0 && (
+                  <div className="flex items-center gap-1.5 rounded-lg bg-lime/50 px-2 py-1 text-[11.5px] font-medium">
+                    <Check size={11} /> Vous économisez {money(discount)}
+                  </div>
+                )}
                 <div className="flex items-baseline justify-between border-t border-ink/12 pt-3">
                   <dt className="font-display text-[15px] font-bold">Total</dt>
                   <dd className="font-display text-2xl font-extrabold">{money(total)}</dd>
